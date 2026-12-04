@@ -1,4 +1,5 @@
-@startuml
+s@startuml
+!pragma layout smetana
 skinparam dpi 150
 skinparam classAttributeIconSize 0
 hide empty members
@@ -23,23 +24,85 @@ hide empty members
 abstract class Item {
   - title : String
   - catalogueNumber : String
+  - referenceOnly : boolean
+  - currentLoan : Loan
+  - holds : Queue<Hold>
   + getTitle() : String
   + getCatalogueNumber() : String
+  + isBorrowable() : boolean
+  + isOnLoan() : boolean
+  + addHold(hold : Hold) : void
+  + {abstract} getLoanPeriodDays() : int
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+' Book and DVD: separate subclasses because the loan period is a rule
+' about the *kind* of item (every book: 3 weeks, every DVD: 1 week).
+class Book {
+  + getLoanPeriodDays() : int
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+class DVD {
+  + getLoanPeriodDays() : int
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+' Reference-only: a boolean field on Item, not a subclass/interface.
+' "Reference-only" is independent of Book/DVD (a reference book is still a
+' Book), so a ReferenceItem subclass would need multiple inheritance, and a
+' Borrowable interface on Book would make reference-only books impossible.
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+Item <|-- Book
+Item <|-- DVD
 
-' TODO: add the arrows between all of your types.
+class Catalogue {
+  - items : Map<String, Item>
+  + addItem(item : Item) : void
+  + findItem(catalogueNumber : String) : Item
+}
+
+' ---------- Users ----------
+
+abstract class User {
+  - id : String
+  - name : String
+  + logIn(id : String, password : String) : boolean
+}
+
+class Member {
+  - lateFee : double
+  - loans : List<Loan>
+  - holds : List<Hold>
+  + borrow(item : Item) : Loan
+  + placeHold(item : Item) : Hold
+  + clearLateFee() : void
+}
+
+class Librarian {
+  + addItem(catalogue : Catalogue, item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+User <|-- Member
+User <|-- Librarian
+
+' ---------- Loans and holds ----------
+
+class Loan {
+  - borrowedOn : LocalDate
+  - dueDate : LocalDate
+}
+
+class Hold {
+  - placedOn : LocalDate
+}
+
+' ---------- Associations ----------
+
+Catalogue "1" o-- "*" Item : contains
+Member "1" -- "*" Loan : borrows
+Loan "0..1" -- "1" Item : for
+Member "1" -- "*" Hold : places
+Hold "*" -- "1" Item : on
+Librarian ..> Catalogue : adds items to
+Librarian ..> Member : waives fee of
 
 @enduml
